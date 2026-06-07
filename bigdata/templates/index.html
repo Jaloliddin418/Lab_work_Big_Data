@@ -1,0 +1,380 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Анализ больших данных</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: #0f0f1a; color: #e0e0f0; min-height: 100vh; }
+
+    header { background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%); border-bottom: 1px solid #2a2a4a; padding: 18px 32px; display: flex; align-items: center; gap: 12px; }
+    header h1 { font-size: 22px; font-weight: 600; color: #a78bfa; }
+    header span { font-size: 13px; color: #666; }
+
+    .steps { display: flex; gap: 0; background: #13131f; border-bottom: 1px solid #2a2a4a; padding: 0 32px; }
+    .step { padding: 14px 20px; font-size: 13px; color: #555; cursor: default; border-bottom: 2px solid transparent; transition: all 0.2s; display: flex; align-items: center; gap: 6px; }
+    .step.active { color: #a78bfa; border-color: #a78bfa; }
+    .step.done { color: #34d399; border-color: transparent; }
+    .step-num { width: 20px; height: 20px; border-radius: 50%; background: #2a2a4a; display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 600; }
+    .step.active .step-num { background: #a78bfa; color: #0f0f1a; }
+    .step.done .step-num { background: #34d399; color: #0f0f1a; }
+
+    .main { max-width: 1200px; margin: 32px auto; padding: 0 24px; }
+
+    .card { background: #1a1a2e; border: 1px solid #2a2a4a; border-radius: 12px; padding: 24px; margin-bottom: 24px; }
+    .card h2 { font-size: 16px; font-weight: 600; margin-bottom: 16px; color: #c4b5fd; }
+
+    .upload-zone { border: 2px dashed #3a3a5a; border-radius: 10px; padding: 40px; text-align: center; cursor: pointer; transition: all 0.2s; }
+    .upload-zone:hover, .upload-zone.dragover { border-color: #a78bfa; background: rgba(167,139,250,0.05); }
+    .upload-zone p { color: #666; font-size: 14px; margin-top: 8px; }
+    .upload-zone .icon { font-size: 40px; }
+    #file-input { display: none; }
+
+    .btn { padding: 10px 20px; border: none; border-radius: 8px; font-size: 14px; font-weight: 500; cursor: pointer; transition: all 0.2s; }
+    .btn-primary { background: #7c3aed; color: #fff; }
+    .btn-primary:hover { background: #6d28d9; }
+    .btn-primary:disabled { background: #3a3a5a; color: #666; cursor: not-allowed; }
+    .btn-success { background: #059669; color: #fff; }
+    .btn-success:hover { background: #047857; }
+    .btn-sm { padding: 6px 14px; font-size: 12px; }
+
+    .info-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; margin-bottom: 20px; }
+    .info-item { background: #13131f; border-radius: 8px; padding: 14px; text-align: center; }
+    .info-item .val { font-size: 24px; font-weight: 600; color: #a78bfa; }
+    .info-item .lbl { font-size: 11px; color: #666; margin-top: 4px; }
+
+    .table-wrap { overflow-x: auto; border-radius: 8px; border: 1px solid #2a2a4a; margin-bottom: 20px; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th { background: #13131f; padding: 10px 14px; text-align: left; color: #888; font-weight: 500; border-bottom: 1px solid #2a2a4a; white-space: nowrap; }
+    td { padding: 8px 14px; border-bottom: 1px solid #1e1e30; color: #ccc; white-space: nowrap; }
+    tr:last-child td { border-bottom: none; }
+    tr:hover td { background: rgba(167,139,250,0.04); }
+
+    .form-row { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; margin-bottom: 16px; }
+    label { display: block; font-size: 12px; color: #888; margin-bottom: 6px; }
+    select, input[type=text] { width: 100%; padding: 9px 12px; background: #13131f; border: 1px solid #2a2a4a; border-radius: 8px; color: #e0e0f0; font-size: 14px; outline: none; transition: border 0.2s; }
+    select:focus, input:focus { border-color: #7c3aed; }
+
+    .plots-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(480px, 1fr)); gap: 16px; }
+    .plot-card { background: #13131f; border: 1px solid #2a2a4a; border-radius: 10px; overflow: hidden; }
+    .plot-card h3 { font-size: 13px; color: #888; padding: 12px 16px; border-bottom: 1px solid #2a2a4a; }
+    .plot-card img { width: 100%; display: block; }
+
+    .metrics-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 12px; margin-bottom: 20px; }
+    .metric { background: #13131f; border-radius: 8px; padding: 16px; text-align: center; border: 1px solid #2a2a4a; }
+    .metric .val { font-size: 28px; font-weight: 700; color: #34d399; }
+    .metric .lbl { font-size: 11px; color: #666; margin-top: 4px; }
+
+    .alert { padding: 12px 16px; border-radius: 8px; font-size: 13px; margin-bottom: 16px; }
+    .alert-error { background: rgba(239,68,68,0.1); border: 1px solid rgba(239,68,68,0.3); color: #fca5a5; }
+    .alert-info { background: rgba(167,139,250,0.1); border: 1px solid rgba(167,139,250,0.3); color: #c4b5fd; }
+
+    .spinner { display: inline-block; width: 16px; height: 16px; border: 2px solid rgba(255,255,255,0.2); border-top-color: #fff; border-radius: 50%; animation: spin 0.7s linear infinite; vertical-align: middle; margin-right: 6px; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    .hidden { display: none !important; }
+    .chip { display: inline-block; padding: 2px 8px; border-radius: 20px; font-size: 11px; margin: 2px; }
+    .chip-num { background: rgba(52,211,153,0.15); color: #34d399; }
+    .chip-cat { background: rgba(251,146,60,0.15); color: #fb923c; }
+    .section { margin-bottom: 28px; }
+    .section-title { font-size: 13px; color: #666; margin-bottom: 10px; text-transform: uppercase; letter-spacing: 0.05em; }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>Анализ больших данных</h1>
+  <span>Загрузка - Анализ - Обучение - Результаты</span>
+</header>
+
+<div class="steps">
+  <div class="step active" id="step1"><div class="step-num">1</div> Загрузка</div>
+  <div class="step" id="step2"><div class="step-num">2</div> Анализ</div>
+  <div class="step" id="step3"><div class="step-num">3</div> Обучение</div>
+  <div class="step" id="step4"><div class="step-num">4</div> Результаты</div>
+</div>
+
+<div class="main">
+
+  <div id="section-upload" class="card">
+    <h2>Загрузка датасета</h2>
+    <div class="upload-zone" id="drop-zone" onclick="document.getElementById('file-input').click()">
+      <div class="icon">📂</div>
+      <strong style="font-size:16px; color:#c4b5fd;">Нажмите или перетащите файл сюда</strong>
+      <p>Форматы: CSV, JSON, XLSX &nbsp;·&nbsp; Макс. размер: 500 МБ</p>
+      <p id="selected-file" style="color:#a78bfa; margin-top:8px;"></p>
+    </div>
+    <input type="file" id="file-input" accept=".csv,.json,.xlsx,.xls">
+    <div style="margin-top:16px; display:flex; gap:12px; align-items:center;">
+      <button class="btn btn-primary" id="btn-upload" onclick="uploadFile()" disabled>
+        Загрузить и открыть
+      </button>
+      <span style="font-size:12px; color:#555;">Файл не выбран</span>
+    </div>
+    <div id="upload-error" class="alert alert-error hidden"></div>
+  </div>
+
+  <div id="section-info" class="card hidden">
+    <h2>Обзор датасета</h2>
+    <div class="info-grid" id="info-grid"></div>
+
+    <div class="section">
+      <div class="section-title">Числовые столбцы</div>
+      <div id="numeric-chips"></div>
+    </div>
+    <div class="section">
+      <div class="section-title">Категориальные столбцы</div>
+      <div id="cat-chips"></div>
+    </div>
+
+    <div class="section">
+      <div class="section-title">Первые 5 строк</div>
+      <div class="table-wrap" id="preview-table"></div>
+    </div>
+
+    <div style="display:flex; gap:12px;">
+      <button class="btn btn-primary" onclick="analyze()">
+        Анализировать и построить графики
+      </button>
+      <button class="btn btn-primary" style="background:#1d4ed8;" onclick="scrollToTrain()">
+        Настроить модель
+      </button>
+    </div>
+  </div>
+
+  <div id="section-analyze" class="card hidden">
+    <h2>Анализ и визуализация</h2>
+    <div id="analyze-stats" class="info-grid" style="margin-bottom:20px;"></div>
+    <div class="plots-grid" id="analyze-plots"></div>
+  </div>
+
+  <div id="section-train" class="card hidden">
+    <h2>Обучение модели</h2>
+    <div class="form-row">
+      <div>
+        <label>Целевой столбец (что предсказываем)</label>
+        <select id="select-target"></select>
+      </div>
+      <div>
+        <label>Тип модели</label>
+        <select id="select-model">
+          <option value="auto">Авто (рекомендуется)</option>
+          <option value="linear">Линейная регрессия</option>
+          <option value="logistic">Логистическая регрессия</option>
+          <option value="rf">Случайный лес</option>
+        </select>
+      </div>
+    </div>
+    <div>
+      <label>Признаки (оставь пустым — возьмёт все числовые)</label>
+      <select id="select-features" multiple style="height:120px;"></select>
+      <p style="font-size:11px; color:#555; margin-top:4px;">Зажми Ctrl для выбора нескольких</p>
+    </div>
+    <div style="margin-top:16px;">
+      <button class="btn btn-success" id="btn-train" onclick="trainModel()">Обучить модель</button>
+    </div>
+    <div id="train-error" class="alert alert-error hidden" style="margin-top:12px;"></div>
+  </div>
+
+  <div id="section-results" class="card hidden">
+    <h2>Результаты модели</h2>
+    <div class="metrics-grid" id="results-metrics"></div>
+    <div class="plots-grid" id="results-plots"></div>
+  </div>
+
+</div>
+
+<script>
+  let datasetId = null;
+  let columnData = {};
+
+  const fileInput = document.getElementById('file-input');
+  const dropZone = document.getElementById('drop-zone');
+  const btnUpload = document.getElementById('btn-upload');
+
+  fileInput.addEventListener('change', () => {
+    if (fileInput.files[0]) {
+      document.getElementById('selected-file').textContent = fileInput.files[0].name;
+      document.querySelector('#btn-upload + span').textContent = `${(fileInput.files[0].size / 1024 / 1024).toFixed(2)} MB`;
+      btnUpload.disabled = false;
+    }
+  });
+
+  dropZone.addEventListener('dragover', e => { e.preventDefault(); dropZone.classList.add('dragover'); });
+  dropZone.addEventListener('dragleave', () => dropZone.classList.remove('dragover'));
+  dropZone.addEventListener('drop', e => {
+    e.preventDefault();
+    dropZone.classList.remove('dragover');
+    if (e.dataTransfer.files[0]) {
+      fileInput.files = e.dataTransfer.files;
+      fileInput.dispatchEvent(new Event('change'));
+    }
+  });
+
+  function setStep(n) {
+    [1,2,3,4].forEach(i => {
+      const el = document.getElementById(`step${i}`);
+      el.classList.remove('active','done');
+      if (i < n) el.classList.add('done');
+      if (i === n) el.classList.add('active');
+    });
+  }
+
+  async function uploadFile() {
+    const f = fileInput.files[0];
+    if (!f) return;
+    btnUpload.innerHTML = '<span class="spinner"></span>Загрузка...';
+    btnUpload.disabled = true;
+    document.getElementById('upload-error').classList.add('hidden');
+
+    const fd = new FormData();
+    fd.append('file', f);
+
+    try {
+      const res = await fetch('/upload', { method: 'POST', body: fd });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error);
+
+      datasetId = data.dataset_id;
+      columnData = { numeric: data.numeric_columns, categorical: data.categorical_columns, all: data.column_names };
+      renderInfo(data);
+      setStep(2);
+    } catch (e) {
+      const el = document.getElementById('upload-error');
+      el.textContent = e.message;
+      el.classList.remove('hidden');
+    }
+    btnUpload.innerHTML = 'Загрузить и открыть';
+    btnUpload.disabled = false;
+  }
+
+  function renderInfo(data) {
+    document.getElementById('section-info').classList.remove('hidden');
+
+    document.getElementById('info-grid').innerHTML = [
+      { val: data.rows.toLocaleString(), lbl: 'Строк' },
+      { val: data.columns, lbl: 'Столбцов' },
+      { val: data.size_mb + ' MB', lbl: 'Размер файла' },
+      { val: data.missing_values.toLocaleString(), lbl: 'Пропущенных значений' },
+      { val: data.numeric_columns.length, lbl: 'Числовых столбцов' },
+      { val: data.categorical_columns.length, lbl: 'Категориальных столбцов' },
+    ].map(i => `<div class="info-item"><div class="val">${i.val}</div><div class="lbl">${i.lbl}</div></div>`).join('');
+
+    document.getElementById('numeric-chips').innerHTML =
+      data.numeric_columns.map(c => `<span class="chip chip-num">${c}</span>`).join('') || '<span style="color:#555; font-size:13px;">none</span>';
+    document.getElementById('cat-chips').innerHTML =
+      data.categorical_columns.map(c => `<span class="chip chip-cat">${c}</span>`).join('') || '<span style="color:#555; font-size:13px;">none</span>';
+
+    if (data.preview.length) {
+      const cols = Object.keys(data.preview[0]);
+      document.getElementById('preview-table').innerHTML =
+        `<table><thead><tr>${cols.map(c=>`<th>${c}</th>`).join('')}</tr></thead><tbody>` +
+        data.preview.map(row => `<tr>${cols.map(c=>`<td>${row[c]??''}</td>`).join('')}</tr>`).join('') +
+        '</tbody></table>';
+    }
+
+    const selTarget = document.getElementById('select-target');
+    const selFeatures = document.getElementById('select-features');
+    selTarget.innerHTML = data.column_names.map(c => `<option value="${c}">${c}</option>`).join('');
+    selFeatures.innerHTML = data.numeric_columns.map(c => `<option value="${c}">${c}</option>`).join('');
+
+    document.getElementById('section-train').classList.remove('hidden');
+  }
+
+  async function analyze() {
+    const btn = event.target;
+    btn.innerHTML = '<span class="spinner"></span>Анализ...';
+    btn.disabled = true;
+
+    try {
+      const res = await fetch('/analyze', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ dataset_id: datasetId })
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error);
+
+      const sec = document.getElementById('section-analyze');
+      sec.classList.remove('hidden');
+
+      document.getElementById('analyze-stats').innerHTML = [
+        { val: data.stats.shape[0].toLocaleString(), lbl: 'Строк' },
+        { val: data.stats.shape[1], lbl: 'Столбцов' },
+        { val: data.stats.missing_total.toLocaleString(), lbl: 'Пропущенных значений' },
+        { val: data.stats.duplicates.toLocaleString(), lbl: 'Дублей' },
+        { val: data.stats.memory_mb + ' MB', lbl: 'Память' },
+      ].map(i => `<div class="info-item"><div class="val">${i.val}</div><div class="lbl">${i.lbl}</div></div>`).join('');
+
+      document.getElementById('analyze-plots').innerHTML = data.plots.map(p =>
+        `<div class="plot-card"><h3>${p.title}</h3><img src="/static/${p.url}?t=${Date.now()}" loading="lazy"/></div>`
+      ).join('');
+
+      setStep(3);
+      sec.scrollIntoView({ behavior: 'smooth' });
+    } catch (e) { alert(e.message); }
+
+    btn.innerHTML = 'Анализировать и построить графики';
+    btn.disabled = false;
+  }
+
+  function scrollToTrain() {
+    document.getElementById('section-train').scrollIntoView({ behavior: 'smooth' });
+  }
+
+  async function trainModel() {
+    const target = document.getElementById('select-target').value;
+    const model = document.getElementById('select-model').value;
+    const featOpts = document.getElementById('select-features').selectedOptions;
+    const features = Array.from(featOpts).map(o => o.value);
+
+    const btn = document.getElementById('btn-train');
+    btn.innerHTML = '<span class="spinner"></span>Обучение...';
+    btn.disabled = true;
+    document.getElementById('train-error').classList.add('hidden');
+
+    try {
+      const res = await fetch('/train', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ dataset_id: datasetId, target, features, model_type: model })
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error);
+
+      const sec = document.getElementById('section-results');
+      sec.classList.remove('hidden');
+
+      const m = data.metrics;
+      let metricCards = [
+        { val: m.model, lbl: 'Модель' },
+        { val: m.train_size.toLocaleString(), lbl: 'Обучающих примеров' },
+        { val: m.test_size.toLocaleString(), lbl: 'Тестовых примеров' },
+      ];
+      if (m.accuracy !== undefined) metricCards.push({ val: (m.accuracy * 100).toFixed(1) + '%', lbl: 'Точность' });
+      if (m.r2 !== undefined) metricCards.push({ val: m.r2, lbl: 'Коэф. R²' });
+      if (m.rmse !== undefined) metricCards.push({ val: m.rmse, lbl: 'Ошибка RMSE' });
+
+      document.getElementById('results-metrics').innerHTML = metricCards.map(i =>
+        `<div class="metric"><div class="val">${i.val}</div><div class="lbl">${i.lbl}</div></div>`
+      ).join('');
+
+      document.getElementById('results-plots').innerHTML = data.plots.map(p =>
+        `<div class="plot-card"><h3>${p.title}</h3><img src="/static/${p.url}?t=${Date.now()}" loading="lazy"/></div>`
+      ).join('');
+
+      setStep(4);
+      sec.scrollIntoView({ behavior: 'smooth' });
+    } catch (e) {
+      const el = document.getElementById('train-error');
+      el.textContent = e.message;
+      el.classList.remove('hidden');
+    }
+
+    btn.innerHTML = 'Обучить модель';
+    btn.disabled = false;
+  }
+</script>
+</body>
+</html>
